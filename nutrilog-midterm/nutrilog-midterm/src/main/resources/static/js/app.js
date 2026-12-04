@@ -1,10 +1,102 @@
 const API_BASE = "/api";
 const STORAGE_PROFILE_ID = "nutrilog_profile_id";
+const STORAGE_LANG = "nutrilog_lang";
 
 let currentProfile = null;
 let caloriesChart = null;
+let currentLang = localStorage.getItem(STORAGE_LANG) || "en";
 
-// Клиентские формулы для мгновенного предпросмотра при регистрации
+const I18N = {
+  en: {
+    toggleBtn: "RU",
+    serverError: "Unable to connect to the server. Please check that Spring Boot and PostgreSQL are running.",
+    serverStatusError: (status) => `Server error (${status})`,
+    previewInvalid: "Enter valid height, weight, and age to preview estimates.",
+    previewText: (bmi, cal, water) => `Estimated preview: BMI ${bmi}, target ~${cal} kcal/day, water ~${water} ml/day.`,
+    profileBadge: (name) => `Profile: ${name}`,
+    mealSlots: {
+      BREAKFAST: "Breakfast",
+      LUNCH: "Lunch",
+      DINNER: "Dinner",
+      SNACK: "Snack",
+      WATER: "Water"
+    },
+    glassTitle: (i, ml) => `Glass ${i} (~${ml} ml)`,
+    entriesCount: (n) => `${n} ${n === 1 ? "entry" : "entries"}`,
+    noEntries: "No entries for the selected date yet.",
+    editBtn: "Edit",
+    deleteBtn: "Delete",
+    calUnit: (eaten, target) => `${eaten} / ${target} kcal`,
+    remOk: (rem) => `Remaining toward target: ${rem} kcal`,
+    remOver: (over) => `Above target by: ${over} kcal`,
+    waterUnit: (cur, target) => `${cur} / ${target} ml`,
+    chartLabel: "Calories (kcal)",
+    applyBtn: "Apply",
+    amountGrams: "Portion (g)",
+    amountMl: "Water volume (ml)",
+    defaultWaterTitle: "Water",
+    addEntryTitle: "Add entry",
+    saveEntryBtn: "Save entry",
+    editEntryTitle: "Edit entry",
+    updateEntryBtn: "Update entry",
+    entryDeleted: "Entry deleted.",
+    profileCreated: "Profile created and saved in PostgreSQL.",
+    signedIn: "Signed in.",
+    entryUpdated: "Entry updated.",
+    entrySaved: "Entry saved.",
+    profileUpdated: "Profile metrics and targets recalculated."
+  },
+  ru: {
+    toggleBtn: "EN",
+    serverError: "Не удалось подключиться к серверу. Проверьте, запущен ли Spring Boot и PostgreSQL.",
+    serverStatusError: (status) => `Ошибка сервера (${status})`,
+    previewInvalid: "Введите корректные рост, вес и возраст для предпросмотра расчёта.",
+    previewText: (bmi, cal, water) => `Предварительный расчёт: ИМТ ${bmi}, ориентир калорий ~${cal} ккал/день, вода ~${water} мл/день.`,
+    profileBadge: (name) => `Профиль: ${name}`,
+    mealSlots: {
+      BREAKFAST: "Завтрак",
+      LUNCH: "Обед",
+      DINNER: "Ужин",
+      SNACK: "Перекус",
+      WATER: "Вода"
+    },
+    glassTitle: (i, ml) => `Стакан ${i} (~${ml} мл)`,
+    entriesCount: (n) => `${n} ${n === 1 ? "запись" : "записей"}`,
+    noEntries: "За выбранную дату записей пока нет.",
+    editBtn: "Изменить",
+    deleteBtn: "Удалить",
+    calUnit: (eaten, target) => `${eaten} / ${target} ккал`,
+    remOk: (rem) => `Остаток до ориентира: ${rem} ккал`,
+    remOver: (over) => `Превышение ориентира: ${over} ккал`,
+    waterUnit: (cur, target) => `${cur} / ${target} мл`,
+    chartLabel: "Калории (ккал)",
+    applyBtn: "Подставить",
+    amountGrams: "Порция (г)",
+    amountMl: "Объём воды (мл)",
+    defaultWaterTitle: "Вода",
+    addEntryTitle: "Добавить запись",
+    saveEntryBtn: "Сохранить запись",
+    editEntryTitle: "Редактировать запись",
+    updateEntryBtn: "Обновить запись",
+    entryDeleted: "Запись удалена.",
+    profileCreated: "Профиль создан и сохранён в PostgreSQL.",
+    signedIn: "Вход выполнен.",
+    entryUpdated: "Запись обновлена.",
+    entrySaved: "Запись добавлена.",
+    profileUpdated: "Параметры профиля и ориентиры пересчитаны."
+  }
+};
+
+function tr() {
+  return I18N[currentLang] || I18N.en;
+}
+
+function updateLangButton() {
+  const btn = document.getElementById("lang-toggle-btn");
+  if (btn) btn.textContent = tr().toggleBtn;
+}
+
+// Client-side formulas for instant preview during registration
 function calculateClientPreview({ gender, age, heightCm, weightKg, activityLevel, goalType }) {
   const h = Number(heightCm);
   const w = Number(weightKg);
@@ -49,12 +141,12 @@ async function apiRequest(path, options = {}) {
     if (res.status === 204) return null;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.error || `Ошибка сервера (${res.status})`);
+      throw new Error(data.error || tr().serverStatusError(res.status));
     }
     return data;
   } catch (err) {
     if (err.name === "TypeError") {
-      throw new Error("Не удалось подключиться к серверу. Проверьте, запущен ли Spring Boot и PostgreSQL.");
+      throw new Error(tr().serverError);
     }
     throw err;
   }
@@ -66,10 +158,10 @@ function updateRegisterPreview() {
   const calc = calculateClientPreview(Object.fromEntries(fd.entries()));
   const box = document.getElementById("live-formula-preview");
   if (!calc) {
-    box.textContent = "Введите корректные рост, вес и возраст для предпросмотра расчёта.";
+    box.textContent = tr().previewInvalid;
     return;
   }
-  box.textContent = `Предварительный расчёт: ИМТ ${calc.bmi}, ориентир калорий ~${calc.dailyCalories} ккал/день, вода ~${calc.dailyWaterMl} мл/день.`;
+  box.textContent = tr().previewText(calc.bmi, calc.dailyCalories, calc.dailyWaterMl);
 }
 
 function switchAuthTab(mode) {
@@ -87,8 +179,9 @@ function setLoggedIn(profile) {
 
   document.getElementById("auth-section").classList.add("hidden");
   document.getElementById("app-section").classList.remove("hidden");
-  document.getElementById("user-bar").classList.remove("hidden");
-  document.getElementById("active-user-badge").textContent = `Профиль: ${profile.username}`;
+  document.getElementById("active-user-badge").classList.remove("hidden");
+  document.getElementById("logout-btn").classList.remove("hidden");
+  document.getElementById("active-user-badge").textContent = tr().profileBadge(profile.username);
 
   fillProfileUpdateForm(profile);
   refreshDashboard();
@@ -98,7 +191,8 @@ function logout() {
   currentProfile = null;
   localStorage.removeItem(STORAGE_PROFILE_ID);
   document.getElementById("app-section").classList.add("hidden");
-  document.getElementById("user-bar").classList.add("hidden");
+  document.getElementById("active-user-badge").classList.add("hidden");
+  document.getElementById("logout-btn").classList.add("hidden");
   document.getElementById("auth-section").classList.remove("hidden");
   hideBanner();
 }
@@ -114,14 +208,7 @@ function fillProfileUpdateForm(profile) {
 }
 
 function mealSlotLabel(slot) {
-  const map = {
-    BREAKFAST: "Завтрак",
-    LUNCH: "Обед",
-    DINNER: "Ужин",
-    SNACK: "Перекус",
-    WATER: "Вода"
-  };
-  return map[slot] || slot;
+  return tr().mealSlots[slot] || slot;
 }
 
 function renderWaterGlasses(waterMl, targetMl) {
@@ -134,18 +221,18 @@ function renderWaterGlasses(waterMl, targetMl) {
   for (let i = 0; i < totalGlasses; i++) {
     const div = document.createElement("span");
     div.className = `glass-dot ${i < filledCount ? "filled" : ""}`;
-    div.title = `Стакан ${i + 1} (~${Math.round(perGlass)} мл)`;
+    div.title = tr().glassTitle(i + 1, Math.round(perGlass));
     container.appendChild(div);
   }
 }
 
 function renderEntries(entries) {
   const list = document.getElementById("entries-list");
-  document.getElementById("entries-count").textContent = `${entries.length} ${entries.length === 1 ? "запись" : "записей"}`;
+  document.getElementById("entries-count").textContent = tr().entriesCount(entries.length);
   list.innerHTML = "";
 
   if (!entries.length) {
-    list.innerHTML = `<p class="muted small">За выбранную дату записей пока нет.</p>`;
+    list.innerHTML = `<p class="muted small">${tr().noEntries}</p>`;
     return;
   }
 
@@ -153,8 +240,8 @@ function renderEntries(entries) {
     const item = document.createElement("div");
     item.className = "entry-item";
     const details = entry.entryType === "WATER"
-      ? `${mealSlotLabel(entry.mealSlot)} • ${entry.amount} мл`
-      : `${mealSlotLabel(entry.mealSlot)} • ${entry.amount} г • ${entry.calories} ккал`;
+      ? `${mealSlotLabel(entry.mealSlot)} • ${entry.amount} ml`
+      : `${mealSlotLabel(entry.mealSlot)} • ${entry.amount} g • ${entry.calories} kcal`;
 
     item.innerHTML = `
       <div>
@@ -162,8 +249,8 @@ function renderEntries(entries) {
         <div class="entry-meta">${details}</div>
       </div>
       <div class="entry-actions">
-        <button class="btn btn-ghost btn-small" type="button" data-action="edit" data-id="${entry.id}">Изменить</button>
-        <button class="btn btn-ghost btn-small" type="button" data-action="delete" data-id="${entry.id}">Удалить</button>
+        <button class="btn btn-ghost btn-small" type="button" data-action="edit" data-id="${entry.id}">${tr().editBtn}</button>
+        <button class="btn btn-ghost btn-small" type="button" data-action="delete" data-id="${entry.id}">${tr().deleteBtn}</button>
       </div>
     `;
 
@@ -177,13 +264,13 @@ function renderStats(stats) {
   document.getElementById("stat-bmi").textContent = currentProfile ? `${currentProfile.bmi}` : "—";
   document.getElementById("stat-bmi-label").textContent = currentProfile ? currentProfile.bmiLabel : "";
 
-  document.getElementById("stat-calories").textContent = `${stats.eatenCalories} / ${stats.calorieTarget} ккал`;
+  document.getElementById("stat-calories").textContent = tr().calUnit(stats.eatenCalories, stats.calorieTarget);
   const rem = stats.remainingCalories;
   document.getElementById("stat-calories-rem").textContent = rem >= 0
-    ? `Остаток до ориентира: ${rem} ккал`
-    : `Превышение ориентира: ${Math.abs(rem)} ккал`;
+    ? tr().remOk(rem)
+    : tr().remOver(Math.abs(rem));
 
-  document.getElementById("stat-water").textContent = `${stats.waterMl} / ${stats.waterTargetMl} мл`;
+  document.getElementById("stat-water").textContent = tr().waterUnit(stats.waterMl, stats.waterTargetMl);
   renderWaterGlasses(stats.waterMl, stats.waterTargetMl);
 
   renderChart(stats.weekSeries || []);
@@ -203,7 +290,7 @@ function renderChart(weekSeries) {
     data: {
       labels,
       datasets: [{
-        label: "Калории (ккал)",
+        label: tr().chartLabel,
         data: values,
         backgroundColor: "#b59ee0",
         borderColor: "#7c63ab",
@@ -231,10 +318,10 @@ async function loadPresets() {
     row.className = "preset-item";
     row.innerHTML = `
       <div>
-        <div class="entry-title">${escapeHtml(p.title)} (${p.calories} ккал)</div>
+        <div class="entry-title">${escapeHtml(p.title)} (${p.calories} kcal)</div>
         <div class="entry-meta">${escapeHtml(p.note)}</div>
       </div>
-      <button class="btn btn-secondary btn-small" type="button">Подставить</button>
+      <button class="btn btn-secondary btn-small" type="button">${tr().applyBtn}</button>
     `;
     row.querySelector("button").addEventListener("click", () => {
       resetEntryForm();
@@ -253,19 +340,19 @@ function toggleEntryTypeFields() {
   const type = document.getElementById("entry-type").value;
   const isWater = type === "WATER";
   document.getElementById("meal-fields").classList.toggle("hidden", isWater);
-  document.getElementById("entry-amount-label").textContent = isWater ? "Объём воды (мл)" : "Порция (г)";
+  document.getElementById("entry-amount-label").textContent = isWater ? tr().amountMl : tr().amountGrams;
   if (isWater) {
     document.getElementById("entry-calories").value = 0;
     if (!document.getElementById("entry-title").value.trim()) {
-      document.getElementById("entry-title").value = "Вода";
+      document.getElementById("entry-title").value = tr().defaultWaterTitle;
     }
   }
 }
 
 function resetEntryForm() {
   document.getElementById("editing-entry-id").value = "";
-  document.getElementById("entry-form-title").textContent = "Добавить запись";
-  document.getElementById("entry-submit-btn").textContent = "Сохранить запись";
+  document.getElementById("entry-form-title").textContent = tr().addEntryTitle;
+  document.getElementById("entry-submit-btn").textContent = tr().saveEntryBtn;
   document.getElementById("entry-cancel-btn").classList.add("hidden");
   document.getElementById("entry-form").reset();
   toggleEntryTypeFields();
@@ -273,8 +360,8 @@ function resetEntryForm() {
 
 function startEditEntry(entry) {
   document.getElementById("editing-entry-id").value = entry.id;
-  document.getElementById("entry-form-title").textContent = "Редактировать запись";
-  document.getElementById("entry-submit-btn").textContent = "Обновить запись";
+  document.getElementById("entry-form-title").textContent = tr().editEntryTitle;
+  document.getElementById("entry-submit-btn").textContent = tr().updateEntryBtn;
   document.getElementById("entry-cancel-btn").classList.remove("hidden");
 
   document.getElementById("entry-type").value = entry.entryType;
@@ -289,7 +376,7 @@ async function handleDeleteEntry(id) {
   try {
     hideBanner();
     await apiRequest(`/entries/${id}`, { method: "DELETE" });
-    showBanner("Запись удалена.", "info");
+    showBanner(tr().entryDeleted, "info");
     await refreshDashboard();
   } catch (err) {
     showBanner(err.message, "error");
@@ -317,6 +404,22 @@ function escapeHtml(str) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  updateLangButton();
+  document.getElementById("lang-toggle-btn").addEventListener("click", async () => {
+    currentLang = currentLang === "en" ? "ru" : "en";
+    localStorage.setItem(STORAGE_LANG, currentLang);
+    updateLangButton();
+    updateRegisterPreview();
+    toggleEntryTypeFields();
+    if (currentProfile) {
+      document.getElementById("active-user-badge").textContent = tr().profileBadge(currentProfile.username);
+      await loadPresets();
+      await refreshDashboard();
+    } else {
+      await loadPresets().catch(() => {});
+    }
+  });
+
   const todayStr = new Date().toISOString().slice(0, 10);
   document.getElementById("selected-date").value = todayStr;
 
@@ -341,7 +444,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         body: JSON.stringify(payload)
       });
       setLoggedIn(profile);
-      showBanner("Профиль создан и сохранён в PostgreSQL.", "info");
+      showBanner(tr().profileCreated, "info");
     } catch (err) {
       showBanner(err.message, "error");
     }
@@ -357,7 +460,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         body: JSON.stringify(payload)
       });
       setLoggedIn(profile);
-      showBanner("Вход выполнен.", "info");
+      showBanner(tr().signedIn, "info");
     } catch (err) {
       showBanner(err.message, "error");
     }
@@ -396,13 +499,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           method: "PUT",
           body: JSON.stringify(payload)
         });
-        showBanner("Запись обновлена.", "info");
+        showBanner(tr().entryUpdated, "info");
       } else {
         await apiRequest("/entries", {
           method: "POST",
           body: JSON.stringify(payload)
         });
-        showBanner("Запись добавлена.", "info");
+        showBanner(tr().entrySaved, "info");
       }
       resetEntryForm();
       await refreshDashboard();
@@ -429,7 +532,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         body: JSON.stringify(payload)
       });
       await refreshDashboard();
-      showBanner("Параметры профиля и ориентиры пересчитаны.", "info");
+      showBanner(tr().profileUpdated, "info");
     } catch (err) {
       showBanner(err.message, "error");
     }
