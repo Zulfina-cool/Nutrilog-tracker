@@ -1,44 +1,175 @@
-# NutriLog — Учебный трекер питания и воды
+```markdown
+# NutriLog — Nutrition and Hydration Tracker
 
-Учебное веб-приложение (**Spring Boot REST API + PostgreSQL + HTML/CSS/JavaScript**) для регистрации тестового профиля, расчёта ИМТ и суточных ориентиров по калориям и воде, ведения записей о приёмах пищи и воде, а также просмотра статистики за день и неделю.
+A data-oriented educational web application built with **Spring Boot REST API, PostgreSQL, and HTML/CSS/JavaScript**. NutriLog allows users to create a test profile, calculate Body Mass Index (BMI) along with daily calorie and water targets, log meals and hydration entries (full CRUD), and inspect daily and 7-day statistics.
 
-> Дисклеймер: проект создан в учебных целях. Используются тестовые/вымышленные данные и нейтральные справочные формулировки. Приложение не использует ИИ и не заменяет консультацию врача или диетолога.
+> **Disclaimer:** This project was developed strictly for educational purposes. It uses fictional/test profiles and neutral, non-medical reference formulas. The application does not use AI and is not a substitute for professional medical or dietary advice.
 
-## Состав проекта и архитектура
-- **Frontend (`src/main/resources/static/`)**: спокойный интерфейс в светлых и нежно-фиолетовых тонах, встроенные SVG-иконки, клиентский предпросмотр формул в `app.js`, CRUD-формы, карточки сводки и диаграмма через Chart.js.
-- **Backend (`src/main/java/com/example/nutrilog/`)**:
-  - `controller/ApiController.java` — REST-эндпоинты и обработка ошибок валидации (`400`) и несуществующих ресурсов (`404`).
-  - `service/NutritionService.java` — регистрация/вход с SHA-256 хешированием паролей, расчёт ИМТ, калорийности и водного ориентира, агрегация статистики.
-  - `model/UserProfile.java` и `model/NutritionEntry.java` — связанные JPA-сущности (`@OneToMany` / `@ManyToOne` по внешнему ключу `profile_id`).
+---
 
-## Настройка PostgreSQL и pgAdmin 4
-1. Откройте **pgAdmin 4**, подключитесь к локальному серверу PostgreSQL.
-2. Создайте базу данных с именем `nutrilog_db` (правой кнопкой по **Databases** -> **Create** -> **Database...** -> `nutrilog_db`).
-3. После первого запуска Spring Boot таблицы `user_profiles` и `nutrition_entries` создадутся автоматически (`spring.jpa.hibernate.ddl-auto=update`).
-4. В **pgAdmin 4** вы можете открывать **Query Tool** или **View/Edit Data** для таблиц `user_profiles` и `nutrition_entries`, чтобы проверять или вручную править записи при отладке.
+## 1. Topic and Purpose
+- **Topic:** Personal Nutrition and Hydration Tracking Web Application (`NutriLog`).
+- **Target User:** Students and everyday users who want a simple, calm interface to track daily food intake, water consumption, and progress toward personal wellness goals (weight maintenance, gentle weight loss, or gentle weight gain).
+- **Practical Purpose:** Replaces scattered manual notes with a structured web interface backed by a relational PostgreSQL database, providing deterministic formula calculations (BMI, Mifflin-St Jeor calorie target, hydration target) and visual summaries.
 
-### Переменные окружения (без секретов в репозитории)
-- `DB_URL` (по умолчанию `jdbc:postgresql://localhost:5432/nutrilog_db`)
-- `DB_USERNAME` (по умолчанию `postgres`)
-- `DB_PASSWORD` (задайте свой пароль через переменную окружения в PowerShell перед запуском)
+---
 
-Пример в PowerShell:
-```powershell
-$env:DB_PASSWORD="ваш_пароль_postgres"
-gradle bootRun
+## 2. Team Members and Contributions
+This project was completed individually by **[Your Full Name]**, covering all architectural layers and deliverables:
+- **Frontend & Visualization (`src/main/resources/static/`):** Responsive UI in a calm light-and-lavender palette, inline SVG icons, live JavaScript formula preview (`app.js`), CRUD forms, error/status banners, hydration glass indicators, and a 7-day bar chart powered by Chart.js.
+- **Backend REST API (`controller/`, `service/`, `dto/`):** Spring Boot REST endpoints (`GET`, `POST`, `PUT`, `DELETE`), server-side Bean Validation (`@Valid`), SHA-256 password hashing, BMI/calorie/hydration calculation logic, and centralized exception handling (`400 Bad Request`, `404 Not Found`).
+- **Database & Persistence (`model/`, `repository/`):** PostgreSQL schema integration via Spring Data JPA, entity relationship modeling (`UserProfile` and `NutritionEntry`), custom JPQL aggregate queries, and verification of data persistence across application restarts.
+- **Documentation & Testing:** End-to-end API testing via Postman, database inspection via pgAdmin 4, and project documentation.
+
+---
+
+## 3. Prerequisites and Run Steps
+
+### Prerequisites
+- **Java JDK 21** (or compatible JDK configured in Gradle)
+- **Gradle** (or IntelliJ IDEA with built-in Gradle support)
+- **PostgreSQL 14+** and **pgAdmin 4**
+- Modern web browser (Chrome, Edge, Firefox)
+
+### Run Steps
+1. Ensure the local PostgreSQL service is running and the `nutrilog_db` database is created (see Section 4).
+2. Set the `DB_PASSWORD` environment variable (do not commit credentials to the repository).
+3. Start the Spring Boot application:
+   - **Via PowerShell:**
+     ```powershell
+     $env:DB_PASSWORD="your_postgres_password"
+     gradle bootRun
+     ```
+   - **Via IntelliJ IDEA:** Open the project, set `DB_PASSWORD=your_postgres_password` in **Run/Debug Configurations -> Environment variables**, and run `NutriLogApplication`.
+4. Open `http://localhost:8080` in your browser.
+
+---
+
+## 4. PostgreSQL Setup and Environment Variable Names
+
+### Database Setup (pgAdmin 4)
+1. Open **pgAdmin 4** and connect to your local PostgreSQL server.
+2. Right-click **Databases** -> **Create** -> **Database...**, enter `nutrilog_db`, and click **Save**.
+3. On first startup, Spring Data JPA (`spring.jpa.hibernate.ddl-auto=update`) automatically creates the `user_profiles` and `nutrition_entries` tables.
+4. You can inspect or verify stored rows anytime in **pgAdmin 4** via **Schemas -> public -> Tables -> View/Edit Data**.
+
+### Environment Variables
+Configured in `src/main/resources/application.properties` without hardcoded secrets:
+- `DB_URL` — JDBC connection URL (default: `jdbc:postgresql://localhost:5432/nutrilog_db`)
+- `DB_USERNAME` — PostgreSQL username (default: `postgres`)
+- `DB_PASSWORD` — PostgreSQL password (must be supplied via environment variable at runtime)
+
+---
+
+## 5. Data Model and Relationship
+
+The database uses two related JPA entities stored in PostgreSQL:
+
+1. **`user_profiles` (`UserProfile.java`)**
+   - **Primary Key (`PK`):** `id` (`BIGSERIAL` / `Long`, auto-generated)
+   - **Columns:** `username` (unique), `password_hash` (SHA-256 hex string, excluded from JSON responses via `@JsonIgnore`), `gender`, `age`, `height_cm`, `weight_kg`, `activity_level`, `goal_type`.
+2. **`nutrition_entries` (`NutritionEntry.java`)**
+   - **Primary Key (`PK`):** `id` (`BIGSERIAL` / `Long`, auto-generated)
+   - **Foreign Key (`FK`):** `profile_id` (`BIGINT`, `@ManyToOne`, references `user_profiles.id`)
+   - **Columns:** `entry_type` (`MEAL` or `WATER`), `title`, `meal_slot` (`BREAKFAST`, `LUNCH`, `DINNER`, `SNACK`, `WATER`), `amount` (grams or ml), `calories` (kcal), `entry_date` (`DATE`).
+
+**Relationship:** **One-to-Many (`1:N`)** — One `UserProfile` can have many `NutritionEntry` records (`@OneToMany(mappedBy = "profile", cascade = CascadeType.ALL)`). Deleting a profile cascades to its entries, and all entries remain persisted in PostgreSQL across server restarts.
+
+---
+
+## 6. REST API Endpoints and Sample Requests
+
+### Endpoint List
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Register a new profile and calculate BMI, calorie, and water targets |
+| `POST` | `/api/auth/login` | Authenticate an existing profile |
+| `GET` | `/api/profiles/{id}` | Retrieve profile details and calculated targets |
+| `PUT` | `/api/profiles/{id}` | Update profile metrics/goal and recalculate targets |
+| `GET` | `/api/entries?profileId={id}&date=YYYY-MM-DD` | Get all meal and water entries for a specific date |
+| `POST` | `/api/entries` | Create a new meal (`MEAL`) or hydration (`WATER`) entry |
+| `PUT` | `/api/entries/{id}` | Update an existing entry |
+| `DELETE` | `/api/entries/{id}` | Delete an entry by ID |
+| `GET` | `/api/stats?profileId={id}&date=YYYY-MM-DD` | Get daily totals, remaining targets, and 7-day calorie/water series |
+| `GET` | `/api/presets` | Retrieve sample food items and standard portion sizes |
+
+### Sample Requests
+
+**1. Register Profile (`POST /api/auth/register`)**
+```json
+{
+  "username": "anna_demo",
+  "password": "demo1234",
+  "gender": "FEMALE",
+  "age": 21,
+  "heightCm": 168.0,
+  "weightKg": 60.0,
+  "activityLevel": "MODERATE",
+  "goalType": "MAINTAIN"
+}
+
 ```
-(Или откройте проект в IntelliJ IDEA и запустите `NutriLogApplication`.)
 
-После запуска откройте в браузере: `http://localhost:8080`.
+**2. Create Meal Entry (`POST /api/entries`)**
 
-## Основные REST API эндпоинты
-- `POST /api/auth/register` — регистрация профиля и расчёт ориентиров
-- `POST /api/auth/login` — вход в профиль
-- `GET /api/profiles/{id}` — получение профиля и расчётных показателей
-- `PUT /api/profiles/{id}` — обновление параметров и цели с пересчётом ориентиров
-- `GET /api/entries?profileId=...&date=YYYY-MM-DD` — список записей за дату
-- `POST /api/entries` — создание записи (`MEAL` или `WATER`)
-- `PUT /api/entries/{id}` — обновление записи
-- `DELETE /api/entries/{id}` — удаление записи
-- `GET /api/stats?profileId=...&date=YYYY-MM-DD` — агрегированная статистика за день и 7 дней
-- `GET /api/presets` — примеры продуктов и порций
+```json
+{
+  "profileId": 1,
+  "entryType": "MEAL",
+  "title": "Oatmeal with berries",
+  "mealSlot": "BREAKFAST",
+  "amount": 180,
+  "calories": 240,
+  "entryDate": "2026-12-05"
+}
+
+```
+
+**3. Update Entry (`PUT /api/entries/1`)**
+
+```json
+{
+  "profileId": 1,
+  "entryType": "MEAL",
+  "title": "Oatmeal with berries and nuts",
+  "mealSlot": "BREAKFAST",
+  "amount": 200,
+  "calories": 310,
+  "entryDate": "2026-12-05"
+}
+
+```
+
+---
+
+## 7. Data Processing and Visualization
+
+* **Backend Aggregation (`NutritionEntryRepository` & `NutritionService`):**
+* Sums daily meal calories (`SUM(e.calories)`) and daily water intake (`SUM(e.amount)`) per user and date via JPQL queries.
+* Computes remaining daily calories (`calorieTarget - eatenCalories`) and groups meal calories by meal slot (`BREAKFAST`, `LUNCH`, `DINNER`, `SNACK`).
+* Aggregates a 7-day rolling timeline (`weekSeries`) of daily calories and water volume.
+
+
+* **Frontend Visualization (`index.html` & `app.js`):**
+* **Summary Cards:** Display calculated BMI with a neutral descriptive range, daily consumed vs. target calories, and daily water intake.
+* **Hydration Glass Indicator:** Dynamically fills up to 8 visual glass icons proportional to the user's daily water goal.
+* **7-Day Calorie Bar Chart:** Rendered using **Chart.js** to visualize daily calorie totals retrieved from `/api/stats`.
+
+
+
+---
+
+## 8. Sources and Permitted Assistance
+
+* **Frameworks & Libraries:**
+* [Spring Boot](https://spring.io/projects/spring-boot) (Web, Data JPA, Validation)
+* [PostgreSQL JDBC Driver](https://jdbc.postgresql.org/)
+* [Chart.js v4.4.3](https://www.chartjs.org/) (loaded via jsDelivr CDN for bar chart rendering)
+
+
+* **Formulas:** Standard Body Mass Index ($\text{BMI} = \text{kg} / \text{m}^2$) and Mifflin-St Jeor resting energy expenditure equations adapted for educational reference.
+* **Permitted Assistance:** AI assistance was used in accordance with course guidelines to help structure the Spring Boot project skeleton, refine frontend styling/SVG icons, and draft documentation. All code, database mappings, and API flows were reviewed, tested, and verified by the author.
+
+```
+
+```
