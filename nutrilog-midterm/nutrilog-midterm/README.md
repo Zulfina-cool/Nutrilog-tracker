@@ -1,4 +1,3 @@
-```markdown
 # NutriLog — Nutrition and Hydration Tracker
 
 A data-oriented educational web application built with **Spring Boot REST API, PostgreSQL, and HTML/CSS/JavaScript**. NutriLog allows users to create a test profile, calculate Body Mass Index (BMI) along with daily calorie and water targets, log meals and hydration entries (full CRUD), and inspect daily and 7-day statistics.
