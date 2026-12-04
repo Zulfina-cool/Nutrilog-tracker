@@ -14,7 +14,7 @@ A data-oriented educational web application built with **Spring Boot REST API, P
 ---
 
 ## 2. Team Members and Contributions
-This project was completed individually by **[Your Full Name]**, covering all architectural layers and deliverables:
+This project was completed by **Zulfina , Alua and Inkar** - students group IT3-2502-DS, covering all architectural layers and deliverables:
 - **Frontend & Visualization (`src/main/resources/static/`):** Responsive UI in a calm light-and-lavender palette, inline SVG icons, live JavaScript formula preview (`app.js`), CRUD forms, error/status banners, hydration glass indicators, and a 7-day bar chart powered by Chart.js.
 - **Backend REST API (`controller/`, `service/`, `dto/`):** Spring Boot REST endpoints (`GET`, `POST`, `PUT`, `DELETE`), server-side Bean Validation (`@Valid`), SHA-256 password hashing, BMI/calorie/hydration calculation logic, and centralized exception handling (`400 Bad Request`, `404 Not Found`).
 - **Database & Persistence (`model/`, `repository/`):** PostgreSQL schema integration via Spring Data JPA, entity relationship modeling (`UserProfile` and `NutritionEntry`), custom JPQL aggregate queries, and verification of data persistence across application restarts.
