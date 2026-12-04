@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriLog — Учёт питания и воды</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="page-bg">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3C8.5 7.5 6 10.6 6 14a6 6 0 0 0 12 0c0-3.4-2.5-6.5-6-11z"/>
+            <path d="M9.5 15.5a2.5 2.5 0 0 0 2.5 2.5"/>
+          </svg>
+        </span>
+        <div>
+          <h1>NutriLog</h1>
+          <p class="subtitle">Учебный трекер питания, воды и суточных ориентиров</p>
+        </div>
+      </div>
+
+      <div id="user-bar" class="user-bar hidden">
+        <span id="active-user-badge" class="user-badge"></span>
+        <button id="logout-btn" class="btn btn-ghost" type="button">Выйти</button>
+      </div>
+    </header>
+
+    <div id="banner-message" class="banner hidden" role="alert"></div>
+
+    <!-- Auth / Registration Screen -->
+    <main id="auth-section" class="auth-wrapper">
+      <div class="card auth-card">
+        <div class="tabs">
+          <button id="tab-register" class="tab active" type="button">Регистрация</button>
+          <button id="tab-login" class="tab" type="button">Вход</button>
+        </div>
+
+        <form id="register-form" class="form-grid" novalidate>
+          <h2>Создать учебный профиль</h2>
+          <p class="muted">Параметры используются для расчёта ИМТ и ориентиров по калориям и воде. Используйте тестовые данные.</p>
+
+          <label>
+            Имя пользователя
+            <input type="text" name="username" placeholder="например, anna_demo" required />
+          </label>
+          <label>
+            Пароль
+            <input type="password" name="password" placeholder="минимум 4 символа" required />
+          </label>
+
+          <div class="two-col">
+            <label>
+              Пол
+              <select name="gender">
+                <option value="FEMALE">Женский</option>
+                <option value="MALE">Мужской</option>
+                <option value="OTHER">Другой / не указывать</option>
+              </select>
+            </label>
+            <label>
+              Возраст (лет)
+              <input type="number" name="age" min="14" max="100" value="21" required />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              Рост (см)
+              <input type="number" step="0.1" name="heightCm" min="120" max="230" value="168" required />
+            </label>
+            <label>
+              Вес (кг)
+              <input type="number" step="0.1" name="weightKg" min="35" max="250" value="60" required />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              Активность
+              <select name="activityLevel">
+                <option value="LOW">Низкая</option>
+                <option value="MODERATE" selected>Средняя</option>
+                <option value="HIGH">Высокая</option>
+              </select>
+            </label>
+            <label>
+              Цель
+              <select name="goalType">
+                <option value="MAINTAIN" selected>Поддержание</option>
+                <option value="LOSE">Мягкое снижение</option>
+                <option value="GAIN">Мягкий набор</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="live-formula-preview" class="preview-box"></div>
+
+          <button class="btn btn-primary" type="submit">Зарегистрироваться и открыть дневник</button>
+        </form>
+
+        <form id="login-form" class="form-grid hidden" novalidate>
+          <h2>Войти в профиль</h2>
+          <p class="muted">Введите имя пользователя и пароль сохранённого профиля.</p>
+          <label>
+            Имя пользователя
+            <input type="text" name="username" required />
+          </label>
+          <label>
+            Пароль
+            <input type="password" name="password" required />
+          </label>
+          <button class="btn btn-primary" type="submit">Войти</button>
+        </form>
+      </div>
+    </main>
+
+    <!-- Main Dashboard -->
+    <main id="app-section" class="container hidden">
+      <section class="toolbar card">
+        <div class="date-control">
+          <label for="selected-date">Дата дневника:</label>
+          <input type="date" id="selected-date" />
+        </div>
+        <p class="disclaimer">
+          Учебный проект: расчёты носят справочно-информационный характер и не заменяют консультацию специалиста.
+        </p>
+      </section>
+
+      <!-- Summary Cards -->
+      <section class="cards-grid">
+        <article class="card stat-card">
+          <div class="stat-head">
+            <span class="icon-pill purple" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 3v18M5 10h14M7 21h10"/>
+              </svg>
+            </span>
+            <span>ИМТ и ориентир</span>
+          </div>
+          <div id="stat-bmi" class="stat-value">—</div>
+          <p id="stat-bmi-label" class="stat-desc"></p>
+        </article>
+
+        <article class="card stat-card">
+          <div class="stat-head">
+            <span class="icon-pill lavender" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M3 12h18M12 5l7 7-7 7"/>
+              </svg>
+            </span>
+            <span>Калории за день</span>
+          </div>
+          <div id="stat-calories" class="stat-value">0 / 0 ккал</div>
+          <p id="stat-calories-rem" class="stat-desc"></p>
+        </article>
+
+        <article class="card stat-card">
+          <div class="stat-head">
+            <span class="icon-pill lilac" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M8 3h8l-1 17H9L8 3z"/>
+                <path d="M8.5 9h7"/>
+              </svg>
+            </span>
+            <span>Вода за день</span>
+          </div>
+          <div id="stat-water" class="stat-value">0 / 0 мл</div>
+          <div id="water-glasses" class="water-glasses" aria-label="Индикатор стаканов воды"></div>
+        </article>
+      </section>
+
+      <!-- Main 2-column Workspace -->
+      <section class="workspace-grid">
+        <!-- Left: Form + Presets -->
+        <div class="stack">
+          <article class="card">
+            <h2 id="entry-form-title">Добавить запись</h2>
+            <form id="entry-form" class="form-grid" novalidate>
+              <input type="hidden" id="editing-entry-id" />
+
+              <label>
+                Тип записи
+                <select id="entry-type" name="entryType">
+                  <option value="MEAL">Приём пищи</option>
+                  <option value="WATER">Вода</option>
+                </select>
+              </label>
+
+              <label>
+                Название
+                <input type="text" id="entry-title" name="title" placeholder="Например, Гречка с овощами" required />
+              </label>
+
+              <div id="meal-fields" class="two-col">
+                <label>
+                  Приём пищи
+                  <select id="entry-meal-slot" name="mealSlot">
+                    <option value="BREAKFAST">Завтрак</option>
+                    <option value="LUNCH" selected>Обед</option>
+                    <option value="DINNER">Ужин</option>
+                    <option value="SNACK">Перекус</option>
+                  </select>
+                </label>
+                <label>
+                  Калории (ккал)
+                  <input type="number" id="entry-calories" name="calories" min="0" max="5000" value="200" required />
+                </label>
+              </div>
+
+              <label>
+                <span id="entry-amount-label">Порция (г)</span>
+                <input type="number" id="entry-amount" name="amount" min="1" max="5000" value="150" required />
+              </label>
+
+              <div class="form-actions">
+                <button id="entry-submit-btn" class="btn btn-primary" type="submit">Сохранить запись</button>
+                <button id="entry-cancel-btn" class="btn btn-ghost hidden" type="button">Отмена</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <h3>Примеры продуктов и порций</h3>
+            <p class="muted small">Нажмите «Подставить», чтобы заполнить форму и быстро отредактировать порцию.</p>
+            <div id="presets-list" class="presets-list"></div>
+          </article>
+
+          <article class="card">
+            <h3>Настройки профиля и цели</h3>
+            <form id="profile-update-form" class="form-grid" novalidate>
+              <div class="two-col">
+                <label>
+                  Пол
+                  <select id="upd-gender" name="gender">
+                    <option value="FEMALE">Женский</option>
+                    <option value="MALE">Мужской</option>
+                    <option value="OTHER">Другой</option>
+                  </select>
+                </label>
+                <label>
+                  Возраст
+                  <input type="number" id="upd-age" name="age" min="14" max="100" required />
+                </label>
+              </div>
+              <div class="two-col">
+                <label>
+                  Рост (см)
+                  <input type="number" step="0.1" id="upd-height" name="heightCm" min="120" max="230" required />
+                </label>
+                <label>
+                  Вес (кг)
+                  <input type="number" step="0.1" id="upd-weight" name="weightKg" min="35" max="250" required />
+                </label>
+              </div>
+              <div class="two-col">
+                <label>
+                  Активность
+                  <select id="upd-activity" name="activityLevel">
+                    <option value="LOW">Низкая</option>
+                    <option value="MODERATE">Средняя</option>
+                    <option value="HIGH">Высокая</option>
+                  </select>
+                </label>
+                <label>
+                  Цель
+                  <select id="upd-goal" name="goalType">
+                    <option value="MAINTAIN">Поддержание</option>
+                    <option value="LOSE">Мягкое снижение</option>
+                    <option value="GAIN">Мягкий набор</option>
+                  </select>
+                </label>
+              </div>
+              <p id="goal-note" class="muted small"></p>
+              <button class="btn btn-secondary" type="submit">Пересчитать нормы</button>
+            </form>
+          </article>
+        </div>
+
+        <!-- Right: Entries List + Charts -->
+        <div class="stack">
+          <article class="card">
+            <div class="section-header">
+              <h2>Записи за выбранный день</h2>
+              <span id="entries-count" class="pill-count">0 записей</span>
+            </div>
+            <div id="entries-list" class="entries-list"></div>
+          </article>
+
+          <article class="card">
+            <h2>Статистика и диаграмма</h2>
+            <p class="muted small">
+              График показывает суммарные калории за приёмы пищи по последним 7 дням на основе данных из PostgreSQL.
+            </p>
+            <div class="chart-wrap">
+              <canvas id="calories-chart"></canvas>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
